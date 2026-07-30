@@ -1,0 +1,1629 @@
+--[[
+    SWILL UNIVERSAL SCRIPT FOR [CURE] VIOLENCE DISTRICT - v4.0 DESIGN UPDATE
+    Menu: ZERO_DELTA | Toggle: F12 / RightCtrl (PC) | Tap Button (Mobile)
+    Color: Light Purple | Vertical Tab Layout
+    Design: Fully rounded corners, proper spacing, section dividers
+]]
+
+repeat wait(0.1) until game:IsLoaded()
+wait(1)
+
+local player = game.Players.LocalPlayer
+if not player then
+    player = game:GetService("Players").LocalPlayer or game:GetService("Players"):WaitForChild("LocalPlayer", 30)
+end
+if not player then return end
+
+if not player.Character then
+    repeat wait(0.1) until player.Character
+end
+wait(0.5)
+
+local camera = workspace.CurrentCamera
+if not camera then
+    repeat
+        wait(0.1)
+        camera = workspace.CurrentCamera
+    until camera
+end
+
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local TweenService = game:GetService("TweenService")
+
+local function safeSpawn(f) coroutine.wrap(f)() end
+
+local isMobile = UserInputService.TouchEnabled or UserInputService.KeyboardEnabled == false or false
+
+-- ====================================================
+-- // COLOR SCHEME
+-- ====================================================
+
+local PurpleMain = Color3.fromRGB(110, 30, 150)
+local PurpleDark = Color3.fromRGB(75, 20, 110)
+local PurpleLight = Color3.fromRGB(150, 50, 200)
+local PurpleAccent = Color3.fromRGB(180, 70, 230)
+local PurpleBg = Color3.fromRGB(45, 15, 60)
+local PurpleTab = Color3.fromRGB(55, 20, 75)
+local PurpleBtn = Color3.fromRGB(65, 25, 90)
+local PurpleBtnActive = Color3.fromRGB(160, 60, 220)
+local RedClose = Color3.fromRGB(200, 30, 30)
+local White = Color3.fromRGB(255, 255, 255)
+local SectionBg = Color3.fromRGB(35, 10, 50)
+local DividerColor = Color3.fromRGB(100, 40, 140)
+
+-- ====================================================
+-- // RGB ANIMATION SYSTEM
+-- ====================================================
+
+local rgbHue = 0
+local rgbActive = true
+
+local function getRGBColor()
+    rgbHue = (rgbHue + 0.005) % 1
+    return Color3.fromHSV(rgbHue, 1, 1)
+end
+
+local menuRGBRunning = false
+local menuRGBThread = nil
+
+local function startMenuRGB()
+    if menuRGBRunning then return end
+    menuRGBRunning = true
+    menuRGBThread = coroutine.create(function()
+        while rgbActive and menuRGBRunning and ScreenGui and ScreenGui.Parent and MainFrame and MainFrame.Visible do
+            pcall(function() MainFrame.BorderColor3 = getRGBColor() end)
+            wait(0.05)
+        end
+        menuRGBRunning = false
+        menuRGBThread = nil
+    end)
+    coroutine.resume(menuRGBThread)
+end
+
+local function stopMenuRGB()
+    menuRGBRunning = false
+    if menuRGBThread then
+        pcall(function() coroutine.close(menuRGBThread) end)
+        menuRGBThread = nil
+    end
+end
+
+local mobileRGBRunning = false
+local mobileRGBThread = nil
+
+local function startMobileRGB()
+    if mobileRGBRunning then return end
+    mobileRGBRunning = true
+    mobileRGBThread = coroutine.create(function()
+        while rgbActive and mobileRGBRunning and ScreenGui and ScreenGui.Parent and MobileButton and MobileButton.Visible do
+            pcall(function() MobileButton.BorderColor3 = getRGBColor() end)
+            wait(0.05)
+        end
+        mobileRGBRunning = false
+        mobileRGBThread = nil
+    end)
+    coroutine.resume(mobileRGBThread)
+end
+
+local function stopMobileRGB()
+    mobileRGBRunning = false
+    if mobileRGBThread then
+        pcall(function() coroutine.close(mobileRGBThread) end)
+        mobileRGBThread = nil
+    end
+end
+
+-- ====================================================
+-- // ANIMATION SYSTEM
+-- ====================================================
+
+local tweenInfoMenu = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local tweenInfoTab = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local tweenInfoHover = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local tweenInfoPress = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+local menuTween = nil
+local function animateMenu(open)
+    if menuTween then pcall(function() menuTween:Cancel() end) menuTween = nil end
+    
+    if open then
+        MainFrame.Visible = true
+        MainFrame.Size = UDim2.new(0, 0, 0, 0)
+        MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+        MainFrame.BackgroundTransparency = 1
+        
+        local targetSize = isMobile and UDim2.new(0, 420, 0, 500) or UDim2.new(0, 400, 0, 460)
+        local targetPos = isMobile and UDim2.new(0.02, 0, 0.03, 0) or UDim2.new(0.23, 0, 0.08, 0)
+        
+        menuTween = TweenService:Create(MainFrame, tweenInfoMenu, {
+            Size = targetSize,
+            Position = targetPos,
+            BackgroundTransparency = 0
+        })
+        menuTween:Play()
+        menuTween.Completed:Connect(function() menuTween = nil end)
+    else
+        menuTween = TweenService:Create(MainFrame, tweenInfoMenu, {
+            Size = UDim2.new(0, 0, 0, 0),
+            Position = UDim2.new(0.5, 0, 0.5, 0),
+            BackgroundTransparency = 1
+        })
+        menuTween:Play()
+        menuTween.Completed:Connect(function() 
+            MainFrame.Visible = false 
+            menuTween = nil 
+        end)
+    end
+end
+
+local function animateTabSwitch(content)
+    content.BackgroundTransparency = 1
+    content.Position = UDim2.new(0, 30, 0, 5)
+    pcall(function()
+        TweenService:Create(content, tweenInfoTab, {
+            BackgroundTransparency = 0,
+            Position = UDim2.new(0, 5, 0, 5)
+        }):Play()
+    end)
+end
+
+local function animateButtonHover(btn, hover)
+    pcall(function()
+        TweenService:Create(btn, tweenInfoHover, {
+            BackgroundTransparency = hover and 0.15 or 0,
+            Size = hover and UDim2.new(0.94, 0, 0, 38) or UDim2.new(0.94, 0, 0, 36)
+        }):Play()
+    end)
+end
+
+local function animateButtonPress(btn)
+    pcall(function()
+        local pressTween = TweenService:Create(btn, tweenInfoPress, {
+            Size = UDim2.new(0.94, 0, 0, 32),
+            BackgroundTransparency = 0.25
+        })
+        pressTween:Play()
+        pressTween.Completed:Connect(function()
+            pcall(function()
+                TweenService:Create(btn, tweenInfoPress, {
+                    Size = UDim2.new(0.94, 0, 0, 36),
+                    BackgroundTransparency = 0
+                }):Play()
+            end)
+        end)
+    end)
+end
+
+-- ====================================================
+-- // STATES & DATA
+-- ====================================================
+
+local states = {
+    killAura = false, speed = false, invis = false,
+    espPlayers = false, espGen = false, noclip = false,
+    fog = false, bright = false, antiAFK = false
+}
+
+local espPlayerObjects = {}
+local espGenObjects = {}
+local playerBillboards = {}
+local invisTransparency = {}
+local invisHiddenObjects = {}
+local defaultSpeed = 16
+local noclipConnection = nil
+local antiAFKConnection = nil
+local antiAFKLastMove = 0
+local cachedGenerators = {}
+
+-- ====================================================
+-- // CONFIG SYSTEM
+-- ====================================================
+
+local function saveConfig()
+    local config = {
+        espPlayers = states.espPlayers, espGen = states.espGen,
+        noclip = states.noclip, bright = states.bright,
+        fog = states.fog, invis = states.invis,
+        speed = states.speed, killAura = states.killAura,
+        antiAFK = states.antiAFK, defaultSpeed = defaultSpeed,
+        savedAt = os.date("%Y-%m-%d %H:%M:%S")
+    }
+    
+    local success, result = pcall(function()
+        local json = HttpService:JSONEncode(config)
+        if setclipboard then pcall(function() setclipboard(json) end) end
+        return json
+    end)
+    
+    if success then return true, "Saved to clipboard!"
+    else return false, "Save failed: " .. tostring(result) end
+end
+
+local function loadConfig()
+    local success, json = pcall(function()
+        if getclipboard then return getclipboard() end
+        return nil
+    end)
+    
+    if not success or not json then return false, "No config in clipboard" end
+    
+    local success2, config = pcall(function()
+        return HttpService:JSONDecode(json)
+    end)
+    
+    if not success2 or not config then return false, "Invalid config format" end
+    
+    if config.espPlayers ~= nil and config.espPlayers ~= states.espPlayers then toggleESPPlayers(nil) end
+    if config.espGen ~= nil and config.espGen ~= states.espGen then toggleESPGen(nil) end
+    if config.noclip ~= nil and config.noclip ~= states.noclip then toggleNoclip(nil) end
+    if config.bright ~= nil and config.bright ~= states.bright then toggleBright(nil) end
+    if config.fog ~= nil and config.fog ~= states.fog then toggleFog(nil) end
+    if config.invis ~= nil and config.invis ~= states.invis then toggleInvis(nil) end
+    if config.speed ~= nil and config.speed ~= states.speed then toggleSpeed(nil) end
+    if config.killAura ~= nil and config.killAura ~= states.killAura then toggleKillAura(nil) end
+    if config.antiAFK ~= nil and config.antiAFK ~= states.antiAFK then toggleAntiAFK(nil) end
+    if config.defaultSpeed then defaultSpeed = config.defaultSpeed end
+    
+    updateAllButtons()
+    return true, "Config loaded! Saved: " .. (config.savedAt or "Unknown")
+end
+
+local function resetConfig()
+    if states.antiAFK then toggleAntiAFK(nil) end
+    if states.espPlayers then toggleESPPlayers(nil) end
+    if states.espGen then toggleESPGen(nil) end
+    if states.noclip then toggleNoclip(nil) end
+    if states.bright then toggleBright(nil) end
+    if states.fog then toggleFog(nil) end
+    if states.invis then toggleInvis(nil) end
+    if states.speed then toggleSpeed(nil) end
+    if states.killAura then toggleKillAura(nil) end
+    
+    defaultSpeed = 16
+    updateAllButtons()
+    return true, "Config reset to defaults"
+end
+
+-- ====================================================
+-- // FUNCTION DECLARATIONS
+-- ====================================================
+
+local toggleESPPlayers, toggleESPGen, toggleKillAura, toggleSpeed, toggleInvis
+local toggleNoclip, toggleFog, toggleBright, toggleAntiAFK
+local updateAllButtons
+
+-- ====================================================
+-- // MAIN GUI
+-- ====================================================
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Parent = game:GetService("CoreGui")
+ScreenGui.Name = "ZERO_DELTA_MENU"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.IgnoreGuiInset = true
+
+local MobileButton = Instance.new("TextButton")
+MobileButton.Parent = ScreenGui
+MobileButton.Size = UDim2.new(0, 140, 0, 50)
+MobileButton.Position = UDim2.new(0.73, 0, 0.48, 0)
+MobileButton.BackgroundColor3 = PurpleMain
+MobileButton.TextColor3 = White
+MobileButton.Text = "ZERO_DELTA"
+MobileButton.Font = Enum.Font.SourceSansBold
+MobileButton.TextSize = 16
+MobileButton.BorderSizePixel = 0
+MobileButton.Visible = isMobile
+MobileButton.ZIndex = 999
+MobileButton.Active = true
+MobileButton.BackgroundTransparency = 0.1
+MobileButton.AutoButtonColor = false
+MobileButton.Modal = false
+MobileButton.Focusable = false
+MobileButton.Selectable = false
+
+local MobileCorner = Instance.new("UICorner")
+MobileCorner.Parent = MobileButton
+MobileCorner.CornerRadius = UDim.new(0, 12)
+
+if isMobile then startMobileRGB() end
+
+local mobileDrag = false
+local mobileDragStart = nil
+local mobileStartPos = nil
+local mobileButtonMoved = false
+local mobileTouchStartTime = 0
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = PurpleBg
+MainFrame.BorderSizePixel = 2
+MainFrame.BorderColor3 = PurpleAccent
+MainFrame.Position = UDim2.new(0.23, 0, 0.08, 0)
+MainFrame.Size = UDim2.new(0, 400, 0, 460)
+MainFrame.Visible = false
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.ZIndex = 5
+MainFrame.Selectable = false
+MainFrame.ClipsDescendants = true
+MainFrame.BackgroundTransparency = 0
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.Parent = MainFrame
+MainCorner.CornerRadius = UDim.new(0, 14)
+
+MobileButton.MouseButton1Click:Connect(function()
+    if isMobile and not mobileButtonMoved then
+        if MainFrame.Visible then animateMenu(false) stopMenuRGB()
+        else animateMenu(true) startMenuRGB() end
+        mobileButtonMoved = false
+    end
+end)
+
+MobileButton.InputBegan:Connect(function(input, gameProcessed)
+    if not isMobile then return end
+    if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        mobileDrag = true
+        mobileDragStart = input.Position
+        mobileStartPos = MobileButton.Position
+        mobileButtonMoved = false
+        mobileTouchStartTime = tick()
+    end
+end)
+
+MobileButton.InputChanged:Connect(function(input)
+    if not mobileDrag or not isMobile then return end
+    if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - mobileDragStart
+        if math.abs(delta.X) > 8 or math.abs(delta.Y) > 8 then
+            mobileButtonMoved = true
+        end
+        if mobileButtonMoved then
+            MobileButton.Position = UDim2.new(
+                math.clamp(mobileStartPos.X.Scale + delta.X / ScreenGui.AbsoluteSize.X, 0, 0.9), 0,
+                math.clamp(mobileStartPos.Y.Scale + delta.Y / ScreenGui.AbsoluteSize.Y, 0, 0.9), 0
+            )
+        end
+    end
+end)
+
+MobileButton.InputEnded:Connect(function(input)
+    if not isMobile then return end
+    if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        local touchDuration = tick() - mobileTouchStartTime
+        if not mobileButtonMoved and touchDuration < 0.3 then
+            if MainFrame.Visible then animateMenu(false) stopMenuRGB()
+            else animateMenu(true) startMenuRGB() end
+        end
+        mobileDrag = false
+        mobileButtonMoved = false
+    end
+end)
+
+if isMobile then
+    MainFrame.Position = UDim2.new(0.02, 0, 0.03, 0)
+    MainFrame.Size = UDim2.new(0, 420, 0, 500)
+end
+
+-- ====================================================
+-- // TITLE BAR
+-- ====================================================
+
+local TitleBar = Instance.new("Frame")
+TitleBar.Parent = MainFrame
+TitleBar.BackgroundColor3 = PurpleDark
+TitleBar.Size = UDim2.new(1, 0, 0, 40)
+TitleBar.BorderSizePixel = 0
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.Parent = TitleBar
+TitleCorner.CornerRadius = UDim.new(0, 14)
+
+local TitleGradient = Instance.new("UIGradient")
+TitleGradient.Parent = TitleBar
+TitleGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, PurpleMain),
+    ColorSequenceKeypoint.new(0.5, PurpleLight),
+    ColorSequenceKeypoint.new(1, PurpleMain)
+})
+
+local TitleText = Instance.new("TextLabel")
+TitleText.Parent = TitleBar
+TitleText.BackgroundTransparency = 1
+TitleText.Size = UDim2.new(1, -95, 1, 0)
+TitleText.Position = UDim2.new(0, 12, 0, 0)
+TitleText.Font = Enum.Font.SourceSansBold
+TitleText.Text = "ZERO_DELTA"
+TitleText.TextColor3 = White
+TitleText.TextSize = 15
+TitleText.TextXAlignment = Enum.TextXAlignment.Left
+
+local TitleButtons = Instance.new("Frame")
+TitleButtons.Parent = TitleBar
+TitleButtons.BackgroundTransparency = 1
+TitleButtons.Size = UDim2.new(0, 90, 1, 0)
+TitleButtons.Position = UDim2.new(1, -90, 0, 0)
+TitleButtons.BorderSizePixel = 0
+TitleButtons.ZIndex = 7
+
+local HideButton = Instance.new("TextButton")
+HideButton.Parent = TitleButtons
+HideButton.BackgroundColor3 = Color3.fromRGB(180, 150, 0)
+HideButton.Size = UDim2.new(0, 40, 0, 32)
+HideButton.Position = UDim2.new(0, 0, 0, 4)
+HideButton.Text = "—"
+HideButton.TextColor3 = White
+HideButton.TextSize = 22
+HideButton.Font = Enum.Font.SourceSansBold
+HideButton.BorderSizePixel = 0
+HideButton.ZIndex = 8
+HideButton.AutoButtonColor = false
+
+local HideCorner = Instance.new("UICorner")
+HideCorner.Parent = HideButton
+HideCorner.CornerRadius = UDim.new(0, 8)
+
+local ExitButton = Instance.new("TextButton")
+ExitButton.Parent = TitleButtons
+ExitButton.BackgroundColor3 = RedClose
+ExitButton.Size = UDim2.new(0, 40, 0, 32)
+ExitButton.Position = UDim2.new(0, 45, 0, 4)
+ExitButton.Text = "✕"
+ExitButton.TextColor3 = White
+ExitButton.TextSize = 18
+ExitButton.Font = Enum.Font.SourceSansBold
+ExitButton.BorderSizePixel = 0
+ExitButton.ZIndex = 8
+ExitButton.AutoButtonColor = false
+
+local ExitCorner = Instance.new("UICorner")
+ExitCorner.Parent = ExitButton
+ExitCorner.CornerRadius = UDim.new(0, 8)
+
+HideButton.MouseEnter:Connect(function() HideButton.BackgroundColor3 = Color3.fromRGB(220, 190, 0) end)
+HideButton.MouseLeave:Connect(function() HideButton.BackgroundColor3 = Color3.fromRGB(180, 150, 0) end)
+ExitButton.MouseEnter:Connect(function() ExitButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50) end)
+ExitButton.MouseLeave:Connect(function() ExitButton.BackgroundColor3 = RedClose end)
+
+HideButton.MouseButton1Click:Connect(function()
+    animateMenu(false)
+    stopMenuRGB()
+end)
+
+ExitButton.MouseButton1Click:Connect(function()
+    rgbActive = false
+    stopMobileRGB()
+    stopMenuRGB()
+    
+    pcall(saveConfig)
+    for k in pairs(states) do states[k] = false end
+    
+    local char = player.Character
+    if char and char:FindFirstChild("Humanoid") then char.Humanoid.WalkSpeed = defaultSpeed end
+    
+    if char then
+        for part, data in pairs(invisTransparency) do
+            if part and part.Parent then
+                if data.transparency ~= nil then part.Transparency = data.transparency end
+                if data.canCollide ~= nil then part.CanCollide = data.canCollide end
+                if data.massless ~= nil then part.Massless = data.massless end
+                if data.enabled ~= nil then part.Enabled = data.enabled end
+            end
+        end
+        
+        for obj, data in pairs(invisHiddenObjects) do
+            if obj and obj.Parent then
+                if data.enabled ~= nil then obj.Enabled = data.enabled end
+                if data.transparency ~= nil then obj.Transparency = data.transparency end
+            end
+        end
+        
+        invisTransparency = {}
+        invisHiddenObjects = {}
+        local humanoid = char:FindFirstChild("Humanoid")
+        if humanoid then humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer end
+    end
+    
+    if noclipConnection then noclipConnection:Disconnect() end
+    if antiAFKConnection then antiAFKConnection:Disconnect() end
+    if char then for _, part in pairs(char:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = true end end end
+    
+    for _, obj in pairs(espPlayerObjects) do if obj and obj.Parent then obj:Destroy() end end
+    for _, obj in pairs(espGenObjects) do if obj and obj.Parent then obj:Destroy() end end
+    for _, data in pairs(playerBillboards) do if data.billboard and data.billboard.Parent then data.billboard:Destroy() end end
+    
+    espPlayerObjects = {}
+    espGenObjects = {}
+    playerBillboards = {}
+    cachedGenerators = {}
+    
+    Lighting.FogEnd = 1000
+    Lighting.FogStart = 100
+    Lighting.Brightness = 1
+    Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
+    Lighting.Ambient = Color3.fromRGB(100, 100, 100)
+    Lighting.ExposureCompensation = 0
+    
+    ScreenGui:Destroy()
+end)
+
+-- ====================================================
+-- // VERTICAL TAB SYSTEM
+-- ====================================================
+
+local TabPanel = Instance.new("Frame")
+TabPanel.Parent = MainFrame
+TabPanel.BackgroundColor3 = PurpleDark
+TabPanel.Size = UDim2.new(0, 110, 1, -40)
+TabPanel.Position = UDim2.new(0, 0, 0, 40)
+TabPanel.BorderSizePixel = 0
+
+local TabPanelCorner = Instance.new("UICorner")
+TabPanelCorner.Parent = TabPanel
+TabPanelCorner.CornerRadius = UDim.new(0, 14)
+
+local TabPanelList = Instance.new("UIListLayout")
+TabPanelList.Parent = TabPanel
+TabPanelList.Padding = UDim.new(0, 4)
+TabPanelList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+TabPanelList.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- Top spacer for tabs
+local TabSpacer = Instance.new("Frame")
+TabSpacer.Parent = TabPanel
+TabSpacer.BackgroundTransparency = 1
+TabSpacer.Size = UDim2.new(1, 0, 0, 8)
+TabSpacer.BorderSizePixel = 0
+TabSpacer.LayoutOrder = 0
+
+local ContentPanel = Instance.new("Frame")
+ContentPanel.Parent = MainFrame
+ContentPanel.BackgroundColor3 = PurpleBg
+ContentPanel.Size = UDim2.new(1, -115, 1, -40)
+ContentPanel.Position = UDim2.new(0, 112, 0, 40)
+ContentPanel.BorderSizePixel = 0
+ContentPanel.ClipsDescendants = true
+
+local ContentCorner = Instance.new("UICorner")
+ContentCorner.Parent = ContentPanel
+ContentCorner.CornerRadius = UDim.new(0, 14)
+
+local tabs = {}
+local tabContents = {}
+
+local function createDivider(parent)
+    local divider = Instance.new("Frame")
+    divider.Parent = parent
+    divider.BackgroundColor3 = DividerColor
+    divider.Size = UDim2.new(0.85, 0, 0, 1)
+    divider.BorderSizePixel = 0
+    divider.BackgroundTransparency = 0.3
+    return divider
+end
+
+local function createSectionLabel(parent, text)
+    local label = Instance.new("TextLabel")
+    label.Parent = parent
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.new(0.94, 0, 0, 20)
+    label.Text = text
+    label.TextColor3 = PurpleAccent
+    label.Font = Enum.Font.SourceSansBold
+    label.TextSize = 11
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    return label
+end
+
+local function createTab(name, position)
+    local tab = Instance.new("TextButton")
+    tab.Parent = TabPanel
+    tab.BackgroundColor3 = PurpleTab
+    tab.Size = UDim2.new(0.85, 0, 0, 48)
+    tab.Text = name
+    tab.TextColor3 = Color3.fromRGB(200, 200, 200)
+    tab.Font = Enum.Font.SourceSansBold
+    tab.TextSize = isMobile and 13 or 14
+    tab.BorderSizePixel = 0
+    tab.ZIndex = 6
+    tab.AutoButtonColor = false
+    tab.LayoutOrder = position + 1
+    
+    local tabCorner = Instance.new("UICorner")
+    tabCorner.Parent = tab
+    tabCorner.CornerRadius = UDim.new(0, 10)
+    
+    local tabGradient = Instance.new("UIGradient")
+    tabGradient.Parent = tab
+    tabGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, PurpleTab),
+        ColorSequenceKeypoint.new(1, PurpleDark)
+    })
+    tabGradient.Rotation = 90
+
+    local content = Instance.new("ScrollingFrame")
+    content.Parent = ContentPanel
+    content.BackgroundColor3 = PurpleBg
+    content.BackgroundTransparency = 0
+    content.Size = UDim2.new(1, -10, 1, -10)
+    content.Position = UDim2.new(0, 5, 0, 5)
+    content.Visible = false
+    content.ScrollBarThickness = 5
+    content.ScrollBarImageColor3 = PurpleLight
+    content.ScrollBarImageTransparency = 0.5
+    content.CanvasSize = UDim2.new(0, 0, 2, 0)
+    content.ZIndex = 5
+    content.ScrollingEnabled = true
+    content.ScrollingDirection = Enum.ScrollingDirection.Y
+    content.VerticalScrollBarInset = Enum.ScrollBarInset.Always
+    content.VerticalScrollBarPosition = Enum.VerticalScrollBarPosition.Right
+    content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    content.ElasticBehavior = Enum.ElasticBehavior.Always
+    content.ScrollBarImageColor3 = PurpleAccent
+    content.BorderSizePixel = 0
+
+    local contentList = Instance.new("UIListLayout")
+    contentList.Parent = content
+    contentList.Padding = UDim.new(0, 6)
+    contentList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    contentList.SortOrder = Enum.SortOrder.LayoutOrder
+
+    tab.MouseButton1Click:Connect(function()
+        for _, t in pairs(tabs) do
+            t.BackgroundColor3 = PurpleTab
+            t.TextColor3 = Color3.fromRGB(180, 180, 180)
+            if t:FindFirstChildOfClass("UIGradient") then
+                t:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, PurpleTab),
+                    ColorSequenceKeypoint.new(1, PurpleDark)
+                })
+            end
+        end
+        for _, c in pairs(tabContents) do c.Visible = false end
+        tab.BackgroundColor3 = PurpleLight
+        tab.TextColor3 = White
+        if tab:FindFirstChildOfClass("UIGradient") then
+            tab:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, PurpleLight),
+                ColorSequenceKeypoint.new(1, PurpleAccent)
+            })
+        end
+        content.Visible = true
+        content.CanvasPosition = Vector2.new(0, 0)
+        animateTabSwitch(content)
+    end)
+
+    table.insert(tabs, tab)
+    table.insert(tabContents, content)
+    return content, contentList
+end
+
+-- Create all tabs
+local allContent, allList = createTab("ALL", 0)
+local espContent, espList = createTab("ESP", 1)
+local survivorContent, survList = createTab("Survivor", 2)
+local killerContent, killList = createTab("Killer", 3)
+local settingsContent, settingsList = createTab("Settings", 4)
+
+-- Activate first tab
+if tabs[1] then
+    tabs[1].BackgroundColor3 = PurpleLight
+    tabs[1].TextColor3 = White
+    if tabs[1]:FindFirstChildOfClass("UIGradient") then
+        tabs[1]:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, PurpleLight),
+            ColorSequenceKeypoint.new(1, PurpleAccent)
+        })
+    end
+    tabContents[1].Visible = true
+end
+
+-- ====================================================
+-- // BUTTON CREATORS
+-- ====================================================
+
+local function createToggleButton(name, parent, list)
+    local btn = Instance.new("TextButton")
+    btn.Parent = parent
+    btn.BackgroundColor3 = PurpleBtn
+    btn.Size = UDim2.new(0.94, 0, 0, 36)
+    btn.Text = name .. ": OFF"
+    btn.TextColor3 = White
+    btn.Font = Enum.Font.SourceSans
+    btn.TextSize = isMobile and 13 or 12
+    btn.BorderSizePixel = 0
+    btn.ZIndex = 6
+    btn.AutoButtonColor = false
+    btn.BackgroundTransparency = 0
+    
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.Parent = btn
+    btnCorner.CornerRadius = UDim.new(0, 9)
+    
+    local btnGradient = Instance.new("UIGradient")
+    btnGradient.Parent = btn
+    btnGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, PurpleBtn),
+        ColorSequenceKeypoint.new(1, PurpleTab)
+    })
+    
+    btn.MouseEnter:Connect(function() animateButtonHover(btn, true) end)
+    btn.MouseLeave:Connect(function() animateButtonHover(btn, false) end)
+    btn.MouseButton1Down:Connect(function() animateButtonPress(btn) end)
+    return btn
+end
+
+local function createActionButton(name, parent, list)
+    local btn = Instance.new("TextButton")
+    btn.Parent = parent
+    btn.BackgroundColor3 = PurpleBtn
+    btn.Size = UDim2.new(0.94, 0, 0, 36)
+    btn.Text = name
+    btn.TextColor3 = White
+    btn.Font = Enum.Font.SourceSans
+    btn.TextSize = isMobile and 13 or 12
+    btn.BorderSizePixel = 0
+    btn.ZIndex = 6
+    btn.AutoButtonColor = false
+    btn.BackgroundTransparency = 0
+    
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.Parent = btn
+    btnCorner.CornerRadius = UDim.new(0, 9)
+    
+    local btnGradient = Instance.new("UIGradient")
+    btnGradient.Parent = btn
+    btnGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, PurpleBtn),
+        ColorSequenceKeypoint.new(1, PurpleTab)
+    })
+    
+    btn.MouseEnter:Connect(function() animateButtonHover(btn, true) end)
+    btn.MouseLeave:Connect(function() animateButtonHover(btn, false) end)
+    btn.MouseButton1Down:Connect(function() animateButtonPress(btn) end)
+    return btn
+end
+
+-- ====================================================
+-- // ALL TAB CONTENT
+-- ====================================================
+
+createSectionLabel(allContent, "VISUALS")
+local AllESPPlayersToggle = createToggleButton("ESP Players", allContent, allList)
+local AllESPGenToggle = createToggleButton("ESP Generator", allContent, allList)
+
+createDivider(allContent)
+
+createSectionLabel(allContent, "SURVIVOR")
+local AllNoclipToggle = createToggleButton("Noclip", allContent, allList)
+local AllBrightToggle = createToggleButton("Brightness", allContent, allList)
+local AllFogToggle = createToggleButton("No Fog", allContent, allList)
+local AllTpGenToggle = createToggleButton("TP Generator", allContent, allList)
+local AllInvisToggle = createToggleButton("Invisibility", allContent, allList)
+local AllSpeedToggle = createToggleButton("Speed Boost (40)", allContent, allList)
+
+createDivider(allContent)
+
+createSectionLabel(allContent, "KILLER")
+local AllKillAuraToggle = createToggleButton("Kill Aura (15m)", allContent, allList)
+
+-- ====================================================
+-- // ESP TAB CONTENT
+-- ====================================================
+
+createSectionLabel(espContent, "PLAYER ESP")
+local ESPPlayersToggle = createToggleButton("ESP Players", espContent, espList)
+
+createDivider(espContent)
+
+createSectionLabel(espContent, "OBJECT ESP")
+local ESPGenToggle = createToggleButton("ESP Generator", espContent, espList)
+
+-- ====================================================
+-- // SURVIVOR TAB CONTENT
+-- ====================================================
+
+createSectionLabel(survivorContent, "MOVEMENT")
+local NoclipToggle = createToggleButton("Noclip", survivorContent, survList)
+local SpeedToggle = createToggleButton("Speed Boost (40)", survivorContent, survList)
+
+createDivider(survivorContent)
+
+createSectionLabel(survivorContent, "VISUALS")
+local BrightToggle = createToggleButton("Brightness", survivorContent, survList)
+local FogToggle = createToggleButton("No Fog", survivorContent, survList)
+local InvisToggle = createToggleButton("Invisibility", survivorContent, survList)
+
+createDivider(survivorContent)
+
+createSectionLabel(survivorContent, "UTILITY")
+local TpGenToggle = createToggleButton("TP Generator", survivorContent, survList)
+
+-- ====================================================
+-- // KILLER TAB CONTENT
+-- ====================================================
+
+createSectionLabel(killerContent, "COMBAT")
+local KillAuraToggle = createToggleButton("Kill Aura (15m)", killerContent, killList)
+
+-- ====================================================
+-- // SETTINGS TAB CONTENT
+-- ====================================================
+
+createSectionLabel(settingsContent, "GENERAL")
+local AntiAFKToggle = createToggleButton("Anti-AFK", settingsContent, settingsList)
+
+createDivider(settingsContent)
+
+createSectionLabel(settingsContent, "CONFIG")
+local SaveConfigBtn = createActionButton("Save Config", settingsContent, settingsList)
+local LoadConfigBtn = createActionButton("Load Config", settingsContent, settingsList)
+local ResetConfigBtn = createActionButton("Reset Config", settingsContent, settingsList)
+
+-- ====================================================
+-- // ROLE DETECTION
+-- ====================================================
+
+local function detectRole(model)
+    local hum = model:FindFirstChild("Humanoid")
+    if not hum then return "UNKNOWN", Color3.fromRGB(128, 128, 128) end
+    
+    local realPlayer = Players:GetPlayerFromCharacter(model)
+    if realPlayer and realPlayer.Team then
+        local teamName = realPlayer.Team.Name:lower()
+        if teamName:find("killer") or teamName:find("murder") or teamName:find("red") or teamName:find("hunter") then
+            return "KILLER", Color3.fromRGB(255, 0, 0)
+        end
+        if teamName:find("survivor") or teamName:find("surv") or teamName:find("blue") or teamName:find("runner") then
+            return "SURVIVOR", Color3.fromRGB(0, 255, 0)
+        end
+    end
+    
+    local name = model.Name:lower()
+    local displayName = hum.DisplayName:lower()
+    local combined = name .. " " .. displayName
+    
+    if combined:find("killer") or combined:find("murder") or combined:find("hunter") or combined:find("slasher") then
+        return "KILLER", Color3.fromRGB(255, 0, 0)
+    end
+    if combined:find("survivor") or combined:find("surv") or combined:find("escape") or combined:find("runner") then
+        return "SURVIVOR", Color3.fromRGB(0, 255, 0)
+    end
+    
+    for _, child in pairs(model:GetChildren()) do
+        if child:IsA("Tool") then
+            local toolName = child.Name:lower()
+            if toolName:find("knife") or toolName:find("sword") or toolName:find("weapon") or toolName:find("kill") or toolName:find("axe") or toolName:find("machete") then
+                return "KILLER", Color3.fromRGB(255, 0, 0)
+            end
+            if toolName:find("flashlight") or toolName:find("medkit") or toolName:find("bandage") or toolName:find("heal") then
+                return "SURVIVOR", Color3.fromRGB(0, 255, 0)
+            end
+        end
+    end
+    
+    for _, part in pairs(model:GetChildren()) do
+        if part:IsA("BasePart") then
+            local color = part.BrickColor.Name
+            if color == "Bright red" or color == "Crimson" or color == "Really red" or color == "Maroon" then
+                return "KILLER", Color3.fromRGB(255, 0, 0)
+            end
+            if color == "Bright blue" or color == "Cyan" or color == "Toothpaste" or color == "Navy blue" then
+                return "SURVIVOR", Color3.fromRGB(0, 255, 0)
+            end
+        end
+        if part:IsA("Shirt") then
+            local template = part.ShirtTemplate
+            if template then
+                local tid = tostring(template):lower()
+                if tid:find("killer") or tid:find("red") then return "KILLER", Color3.fromRGB(255, 0, 0) end
+                if tid:find("survivor") or tid:find("blue") then return "SURVIVOR", Color3.fromRGB(0, 255, 0) end
+            end
+        end
+    end
+    
+    return "UNKNOWN", Color3.fromRGB(255, 255, 0)
+end
+
+-- ====================================================
+-- // BILLBOARD GUI
+-- ====================================================
+
+local function createRoleBillboard(model, role, color)
+    if playerBillboards[model] then return end
+    
+    local billboard = Instance.new("BillboardGui")
+    billboard.Parent = model
+    billboard.Adornee = model:FindFirstChild("Head") or model:FindFirstChild("HumanoidRootPart")
+    billboard.Size = UDim2.new(0, 250, 0, 40)
+    billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+    billboard.AlwaysOnTop = true
+    billboard.MaxDistance = 1000
+    billboard.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    
+    local roleLabel = Instance.new("TextLabel")
+    roleLabel.Parent = billboard
+    roleLabel.BackgroundTransparency = 1
+    roleLabel.Size = UDim2.new(1, 0, 0.5, 0)
+    roleLabel.Position = UDim2.new(0, 0, 0, 0)
+    roleLabel.Text = role
+    roleLabel.TextColor3 = color
+    roleLabel.TextSize = 14
+    roleLabel.Font = Enum.Font.SourceSansBold
+    roleLabel.TextStrokeTransparency = 0.4
+    roleLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    
+    local distLabel = Instance.new("TextLabel")
+    distLabel.Parent = billboard
+    distLabel.BackgroundTransparency = 1
+    distLabel.Size = UDim2.new(1, 0, 0.5, 0)
+    distLabel.Position = UDim2.new(0, 0, 0.5, 0)
+    distLabel.Text = "...m"
+    distLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    distLabel.TextSize = 12
+    distLabel.Font = Enum.Font.SourceSans
+    distLabel.TextStrokeTransparency = 0.4
+    distLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    
+    playerBillboards[model] = {
+        billboard = billboard, roleLabel = roleLabel,
+        distLabel = distLabel, role = role, color = color
+    }
+end
+
+local function updateDistances()
+    local myChar = player.Character
+    if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return end
+    local myRoot = myChar.HumanoidRootPart
+    
+    local deadPlayers = {}
+    
+    for model, data in pairs(playerBillboards) do
+        if data.distLabel and data.distLabel.Parent then
+            local hum = model:FindFirstChild("Humanoid")
+            if hum and hum.Health > 0 and model:FindFirstChild("HumanoidRootPart") then
+                local dist = (myRoot.Position - model.HumanoidRootPart.Position).Magnitude
+                data.distLabel.Text = string.format("%.1f m", dist)
+            else
+                data.distLabel.Text = "DEAD"
+                table.insert(deadPlayers, model)
+            end
+        else
+            table.insert(deadPlayers, model)
+        end
+    end
+    
+    for _, model in ipairs(deadPlayers) do
+        if playerBillboards[model] then
+            if playerBillboards[model].billboard and playerBillboards[model].billboard.Parent then
+                playerBillboards[model].billboard:Destroy()
+            end
+            playerBillboards[model] = nil
+        end
+    end
+end
+
+local function clearBillboards()
+    for model, data in pairs(playerBillboards) do
+        if data.billboard and data.billboard.Parent then data.billboard:Destroy() end
+    end
+    playerBillboards = {}
+end
+
+local function cleanDeadReferences(tbl)
+    local toRemove = {}
+    for obj, _ in pairs(tbl) do
+        if not obj or not obj.Parent then
+            table.insert(toRemove, obj)
+        end
+    end
+    for _, obj in ipairs(toRemove) do
+        tbl[obj] = nil
+    end
+end
+
+-- ====================================================
+-- // ESP SYSTEM
+-- ====================================================
+
+local function createHighlight(model, fillColor, outlineColor)
+    local highlight = Instance.new("Highlight")
+    highlight.Parent = model
+    highlight.Adornee = model
+    highlight.FillColor = fillColor
+    highlight.FillTransparency = 0.5
+    highlight.OutlineTransparency = 0
+    highlight.OutlineColor = outlineColor
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    return highlight
+end
+
+local function clearESP(tbl)
+    for _, obj in pairs(tbl) do
+        if obj and obj.Parent then obj:Destroy() end
+    end
+    for k in pairs(tbl) do tbl[k] = nil end
+end
+
+-- ====================================================
+-- // BUTTON STYLE
+-- ====================================================
+
+local function updateButtonStyle(btn, active)
+    btn.BackgroundColor3 = active and PurpleBtnActive or PurpleBtn
+    if btn:FindFirstChildOfClass("UIGradient") then
+        btn:FindFirstChildOfClass("UIGradient").Color = active and ColorSequence.new({
+            ColorSequenceKeypoint.new(0, PurpleLight),
+            ColorSequenceKeypoint.new(1, PurpleAccent)
+        }) or ColorSequence.new({
+            ColorSequenceKeypoint.new(0, PurpleBtn),
+            ColorSequenceKeypoint.new(1, PurpleTab)
+        })
+    end
+end
+
+function updateAllButtons()
+    local stateMap = {
+        ["ESP Players"] = states.espPlayers,
+        ["ESP Generator"] = states.espGen,
+        ["Noclip"] = states.noclip,
+        ["Brightness"] = states.bright,
+        ["No Fog"] = states.fog,
+        ["Invisibility"] = states.invis,
+        ["Speed Boost (40)"] = states.speed,
+        ["Kill Aura (15m)"] = states.killAura,
+        ["Anti-AFK"] = states.antiAFK
+    }
+    
+    local allBtns = {
+        AllESPPlayersToggle, AllESPGenToggle, AllNoclipToggle, AllBrightToggle, 
+        AllFogToggle, AllTpGenToggle, AllInvisToggle, AllSpeedToggle, AllKillAuraToggle,
+        ESPPlayersToggle, ESPGenToggle,
+        NoclipToggle, BrightToggle, FogToggle, InvisToggle, SpeedToggle, KillAuraToggle,
+        AntiAFKToggle
+    }
+    
+    for _, btn in pairs(allBtns) do
+        local baseName = btn.Text:gsub(": ON", ""):gsub(": OFF", ""):gsub(": DONE", ""):gsub(": NOT FOUND", "")
+        if stateMap[baseName] ~= nil then
+            btn.Text = baseName .. (stateMap[baseName] and ": ON" or ": OFF")
+            updateButtonStyle(btn, stateMap[baseName])
+        end
+    end
+end
+
+-- ====================================================
+-- // NOTIFICATION SYSTEM
+-- ====================================================
+
+local function showNotification(text, color)
+    local notification = Instance.new("TextLabel")
+    notification.Parent = settingsContent
+    notification.BackgroundColor3 = color or PurpleBtnActive
+    notification.BackgroundTransparency = 0.2
+    notification.Size = UDim2.new(0.94, 0, 0, 30)
+    notification.Text = text
+    notification.TextColor3 = White
+    notification.Font = Enum.Font.SourceSansBold
+    notification.TextSize = 12
+    notification.ZIndex = 10
+    notification.LayoutOrder = 999
+    
+    local notifCorner = Instance.new("UICorner")
+    notifCorner.Parent = notification
+    notifCorner.CornerRadius = UDim.new(0, 9)
+    
+    safeSpawn(function()
+        wait(2)
+        if notification and notification.Parent then notification:Destroy() end
+    end)
+end
+
+-- ====================================================
+-- // FEATURE FUNCTIONS
+-- ====================================================
+
+function toggleAntiAFK(btn)
+    states.antiAFK = not states.antiAFK
+    if btn then
+        btn.Text = "Anti-AFK: " .. (states.antiAFK and "ON" or "OFF")
+        updateButtonStyle(btn, states.antiAFK)
+    end
+    updateAllButtons()
+    
+    if states.antiAFK then
+        antiAFKLastMove = tick()
+        antiAFKConnection = RunService.Heartbeat:Connect(function()
+            local now = tick()
+            if now - antiAFKLastMove >= 60 then
+                antiAFKLastMove = now
+                local char = player.Character
+                if char and char:FindFirstChild("Humanoid") then
+                    local hum = char.Humanoid
+                    hum.MoveDirection = Vector3.new(0.01, 0, 0.01)
+                    wait(0.15)
+                    hum.MoveDirection = Vector3.new(0, 0, 0)
+                end
+            end
+            if now - antiAFKLastMove >= 30 and now - antiAFKLastMove < 30.1 then
+                camera.CFrame = camera.CFrame * CFrame.Angles(0, 0.01, 0)
+            end
+        end)
+    else
+        if antiAFKConnection then antiAFKConnection:Disconnect(); antiAFKConnection = nil end
+    end
+end
+
+function toggleESPPlayers(btn)
+    if states.espPlayers and btn == nil then
+        states.espPlayers = false
+    end
+    
+    states.espPlayers = not states.espPlayers
+    if btn then
+        btn.Text = "ESP Players: " .. (states.espPlayers and "ON" or "OFF")
+        updateButtonStyle(btn, states.espPlayers)
+    end
+    updateAllButtons()
+    
+    if states.espPlayers then
+        safeSpawn(function()
+            while states.espPlayers and rgbActive do
+                cleanDeadReferences(espPlayerObjects)
+                cleanDeadReferences(playerBillboards)
+                
+                for _, v in pairs(workspace:GetDescendants()) do
+                    if v:IsA("Model") and v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart") and v ~= player.Character then
+                        local hum = v.Humanoid
+                        if hum.Health > 0 and v.Parent then
+                            local role, color = detectRole(v)
+                            if not espPlayerObjects[v] then
+                                local highlight = createHighlight(v, color, color)
+                                highlight.FillTransparency = 0.5
+                                espPlayerObjects[v] = highlight
+                            end
+                            if not playerBillboards[v] then
+                                createRoleBillboard(v, role, color)
+                            else
+                                if playerBillboards[v].roleLabel and playerBillboards[v].roleLabel.Parent then
+                                    playerBillboards[v].roleLabel.Text = role
+                                    playerBillboards[v].roleLabel.TextColor3 = color
+                                end
+                            end
+                        end
+                    end
+                end
+                updateDistances()
+                wait(0.2)
+            end
+        end)
+    else
+        clearESP(espPlayerObjects)
+        clearBillboards()
+    end
+end
+
+function toggleESPGen(btn)
+    if states.espGen and btn == nil then
+        states.espGen = false
+    end
+    
+    states.espGen = not states.espGen
+    if btn then
+        btn.Text = "ESP Generator: " .. (states.espGen and "ON" or "OFF")
+        updateButtonStyle(btn, states.espGen)
+    end
+    updateAllButtons()
+    
+    if states.espGen then
+        local function isGenerator(obj)
+            if not obj:IsA("BasePart") then return false end
+            local name = obj.Name:lower()
+            return name:find("generator") and not name:find("agent") and not name:find("oxygen")
+        end
+        
+        local function scanAndHighlightGenerators()
+            cleanDeadReferences(espGenObjects)
+            for _, v in pairs(workspace:GetDescendants()) do
+                if isGenerator(v) and not espGenObjects[v] then
+                    local highlight = createHighlight(v, Color3.fromRGB(255, 255, 0), Color3.fromRGB(255, 150, 0))
+                    highlight.FillTransparency = 0.4
+                    espGenObjects[v] = highlight
+                    cachedGenerators[v] = true
+                end
+            end
+        end
+        
+        scanAndHighlightGenerators()
+        
+        workspace.DescendantAdded:Connect(function(descendant)
+            if states.espGen and isGenerator(descendant) and not espGenObjects[descendant] then
+                local highlight = createHighlight(descendant, Color3.fromRGB(255, 255, 0), Color3.fromRGB(255, 150, 0))
+                highlight.FillTransparency = 0.4
+                espGenObjects[descendant] = highlight
+                cachedGenerators[descendant] = true
+            end
+        end)
+        
+        safeSpawn(function()
+            while states.espGen and rgbActive do
+                wait(10)
+                if states.espGen then scanAndHighlightGenerators() end
+            end
+        end)
+    else
+        clearESP(espGenObjects)
+        cachedGenerators = {}
+    end
+end
+
+function toggleKillAura(btn)
+    states.killAura = not states.killAura
+    if btn then
+        btn.Text = "Kill Aura (15m): " .. (states.killAura and "ON" or "OFF")
+        updateButtonStyle(btn, states.killAura)
+    end
+    updateAllButtons()
+    
+    if states.killAura then
+        safeSpawn(function()
+            while states.killAura and rgbActive do
+                local myChar = player.Character
+                if myChar and myChar:FindFirstChild("HumanoidRootPart") and myChar:FindFirstChild("Humanoid") then
+                    local myRoot = myChar.HumanoidRootPart
+                    local myHum = myChar.Humanoid
+                    for _, v in pairs(workspace:GetDescendants()) do
+                        if v:IsA("Model") and v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart") then
+                            local hum = v.Humanoid
+                            if hum.Health > 0 and v ~= myChar and hum ~= myHum then
+                                local dist = (myRoot.Position - v.HumanoidRootPart.Position).Magnitude
+                                if dist <= 15 then
+                                    hum:TakeDamage(hum.MaxHealth)
+                                    hum.Health = 0
+                                end
+                            end
+                        end
+                    end
+                end
+                wait(0.3)
+            end
+        end)
+    end
+end
+
+function toggleSpeed(btn)
+    states.speed = not states.speed
+    if btn then
+        btn.Text = "Speed Boost (40): " .. (states.speed and "ON" or "OFF")
+        updateButtonStyle(btn, states.speed)
+    end
+    updateAllButtons()
+    
+    if states.speed then
+        safeSpawn(function()
+            while states.speed and rgbActive do
+                local char = player.Character
+                if char and char:FindFirstChild("Humanoid") then
+                    if defaultSpeed == 16 then defaultSpeed = char.Humanoid.WalkSpeed end
+                    char.Humanoid.WalkSpeed = 40
+                end
+                wait(0.1)
+            end
+        end)
+    else
+        local char = player.Character
+        if char and char:FindFirstChild("Humanoid") then char.Humanoid.WalkSpeed = defaultSpeed end
+    end
+end
+
+function toggleInvis(btn)
+    states.invis = not states.invis
+    if btn then
+        btn.Text = "Invisibility: " .. (states.invis and "ON" or "OFF")
+        updateButtonStyle(btn, states.invis)
+    end
+    updateAllButtons()
+    
+    if states.invis then
+        safeSpawn(function()
+            while states.invis and rgbActive do
+                local char = player.Character
+                if char then
+                    for _, part in pairs(char:GetDescendants()) do
+                        if part:IsA("BasePart") then
+                            if not invisTransparency[part] then 
+                                invisTransparency[part] = {
+                                    transparency = part.Transparency,
+                                    canCollide = part.CanCollide,
+                                    massless = part.Massless
+                                }
+                            end
+                            part.Transparency = 1
+                            part.CanCollide = false
+                        end
+                        if part:IsA("Decal") or part:IsA("Texture") or part:IsA("SurfaceGui") then
+                            if not invisTransparency[part] then 
+                                invisTransparency[part] = {transparency = part.Transparency}
+                            end
+                            part.Transparency = 1
+                        end
+                        if part:IsA("ParticleEmitter") or part:IsA("Trail") or part:IsA("Beam") then
+                            if not invisHiddenObjects[part] then
+                                invisHiddenObjects[part] = {enabled = part.Enabled}
+                            end
+                            part.Enabled = false
+                        end
+                    end
+                    
+                    local humanoid = char:FindFirstChild("Humanoid")
+                    if humanoid then humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end
+                    
+                    if char:FindFirstChild("Head") then
+                        for _, child in pairs(char.Head:GetChildren()) do
+                            if child:IsA("BillboardGui") or child:IsA("SurfaceGui") then
+                                if not invisHiddenObjects[child] then invisHiddenObjects[child] = {enabled = child.Enabled} end
+                                child.Enabled = false
+                            end
+                        end
+                    end
+                    
+                    for _, child in pairs(char:GetDescendants()) do
+                        if child:IsA("Sound") and child.IsPlaying then
+                            if not invisHiddenObjects[child] then
+                                invisHiddenObjects[child] = {enabled = true, playing = true}
+                            end
+                            child:Stop()
+                        end
+                    end
+                    
+                    for _, child in pairs(char:GetChildren()) do
+                        if child:IsA("Tool") or child:IsA("Model") then
+                            for _, part in pairs(child:GetDescendants()) do
+                                if part:IsA("BasePart") then
+                                    if not invisTransparency[part] then invisTransparency[part] = {transparency = part.Transparency} end
+                                    part.Transparency = 1
+                                end
+                                if part:IsA("Decal") or part:IsA("Texture") then
+                                    if not invisTransparency[part] then invisTransparency[part] = {transparency = part.Transparency} end
+                                    part.Transparency = 1
+                                end
+                                if part:IsA("ParticleEmitter") or part:IsA("Trail") then
+                                    if not invisHiddenObjects[part] then invisHiddenObjects[part] = {enabled = part.Enabled} end
+                                    part.Enabled = false
+                                end
+                            end
+                        end
+                    end
+                end
+                wait(0.1)
+            end
+        end)
+    else
+        local char = player.Character
+        if char then
+            for part, data in pairs(invisTransparency) do
+                if part and part.Parent then
+                    if data.transparency ~= nil then part.Transparency = data.transparency end
+                    if data.canCollide ~= nil then part.CanCollide = data.canCollide end
+                    if data.massless ~= nil then part.Massless = data.massless end
+                    if data.enabled ~= nil then part.Enabled = data.enabled end
+                end
+            end
+            
+            for obj, data in pairs(invisHiddenObjects) do
+                if obj and obj.Parent then
+                    if data.enabled ~= nil then obj.Enabled = data.enabled end
+                    if data.playing and obj:IsA("Sound") then obj:Play() end
+                end
+            end
+            
+            invisTransparency = {}
+            invisHiddenObjects = {}
+            local humanoid = char:FindFirstChild("Humanoid")
+            if humanoid then humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer end
+        end
+    end
+end
+
+local function tpToGenerator(btn)
+    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        local generator = nil
+        local minDist = 99999
+        local rootPos = player.Character.HumanoidRootPart.Position
+        
+        for _, v in pairs(workspace:GetDescendants()) do
+            if v:IsA("BasePart") and (v.Name:lower():find("generator") or v.Name:lower():find("gen")) then
+                local dist = (rootPos - v.Position).Magnitude
+                if dist < minDist then 
+                    minDist = dist
+                    generator = v 
+                end
+            end
+        end
+        
+        if generator then
+            local targetPos = generator.Position + Vector3.new(0, 5, 0)
+            
+            local rayOrigin = generator.Position
+            local rayDirection = Vector3.new(0, 10, 0)
+            local raycastParams = RaycastParams.new()
+            raycastParams.FilterDescendantsInstances = {player.Character}
+            raycastParams.FilterType = Enum.RaycastFilterType.Blacklist
+            
+            local rayResult = workspace:Raycast(rayOrigin, rayDirection, raycastParams)
+            if rayResult then
+                targetPos = rayResult.Position - Vector3.new(0, 2, 0)
+            end
+            
+            player.Character.HumanoidRootPart.CFrame = CFrame.new(targetPos)
+            btn.Text = "TP Generator: DONE"
+            updateButtonStyle(btn, true)
+            wait(1)
+            btn.Text = "TP Generator: OFF"
+            updateButtonStyle(btn, false)
+        else
+            btn.Text = "TP Generator: NOT FOUND"
+            updateButtonStyle(btn, true)
+            wait(1.5)
+            btn.Text = "TP Generator: OFF"
+            updateButtonStyle(btn, false)
+        end
+    end
+end
+
+function toggleNoclip(btn)
+    states.noclip = not states.noclip
+    if btn then
+        btn.Text = "Noclip: " .. (states.noclip and "ON" or "OFF")
+        updateButtonStyle(btn, states.noclip)
+    end
+    updateAllButtons()
+    
+    if states.noclip then
+        noclipConnection = RunService.Stepped:Connect(function()
+            if player.Character and rgbActive then
+                for _, part in pairs(player.Character:GetDescendants()) do
+                    if part:IsA("BasePart") then part.CanCollide = false end
+                end
+            end
+        end)
+    else
+        if noclipConnection then noclipConnection:Disconnect() end
+        if player.Character then
+            for _, part in pairs(player.Character:GetDescendants()) do
+                if part:IsA("BasePart") then part.CanCollide = true end
+            end
+        end
+    end
+end
+
+function toggleFog(btn)
+    states.fog = not states.fog
+    if btn then
+        btn.Text = "No Fog: " .. (states.fog and "ON" or "OFF")
+        updateButtonStyle(btn, states.fog)
+    end
+    updateAllButtons()
+    
+    if states.fog then
+        Lighting.FogEnd = 99999
+        Lighting.FogStart = 99999
+        if Lighting:FindFirstChildOfClass("Atmosphere") then Lighting:FindFirstChildOfClass("Atmosphere"):Destroy() end
+    else
+        Lighting.FogEnd = 1000
+        Lighting.FogStart = 100
+    end
+end
+
+function toggleBright(btn)
+    states.bright = not states.bright
+    if btn then
+        btn.Text = "Brightness: " .. (states.bright and "ON" or "OFF")
+        updateButtonStyle(btn, states.bright)
+    end
+    updateAllButtons()
+    
+    if states.bright then
+        Lighting.Brightness = 5
+        Lighting.OutdoorAmbient = White
+        Lighting.Ambient = White
+        Lighting.ClockTime = 12
+        Lighting.ExposureCompensation = 2
+    else
+        Lighting.Brightness = 1
+        Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
+        Lighting.Ambient = Color3.fromRGB(100, 100, 100)
+        Lighting.ExposureCompensation = 0
+    end
+end
+
+-- ====================================================
+-- // BINDINGS
+-- ====================================================
+
+AllESPPlayersToggle.MouseButton1Click:Connect(function() toggleESPPlayers(AllESPPlayersToggle) end)
+AllESPGenToggle.MouseButton1Click:Connect(function() toggleESPGen(AllESPGenToggle) end)
+AllNoclipToggle.MouseButton1Click:Connect(function() toggleNoclip(AllNoclipToggle) end)
+AllBrightToggle.MouseButton1Click:Connect(function() toggleBright(AllBrightToggle) end)
+AllFogToggle.MouseButton1Click:Connect(function() toggleFog(AllFogToggle) end)
+AllTpGenToggle.MouseButton1Click:Connect(function() tpToGenerator(AllTpGenToggle) end)
+AllInvisToggle.MouseButton1Click:Connect(function() toggleInvis(AllInvisToggle) end)
+AllSpeedToggle.MouseButton1Click:Connect(function() toggleSpeed(AllSpeedToggle) end)
+AllKillAuraToggle.MouseButton1Click:Connect(function() toggleKillAura(AllKillAuraToggle) end)
+
+ESPPlayersToggle.MouseButton1Click:Connect(function() toggleESPPlayers(ESPPlayersToggle) end)
+ESPGenToggle.MouseButton1Click:Connect(function() toggleESPGen(ESPGenToggle) end)
+
+NoclipToggle.MouseButton1Click:Connect(function() toggleNoclip(NoclipToggle) end)
+BrightToggle.MouseButton1Click:Connect(function() toggleBright(BrightToggle) end)
+FogToggle.MouseButton1Click:Connect(function() toggleFog(FogToggle) end)
+TpGenToggle.MouseButton1Click:Connect(function() tpToGenerator(TpGenToggle) end)
+InvisToggle.MouseButton1Click:Connect(function() toggleInvis(InvisToggle) end)
+SpeedToggle.MouseButton1Click:Connect(function() toggleSpeed(SpeedToggle) end)
+
+KillAuraToggle.MouseButton1Click:Connect(function() toggleKillAura(KillAuraToggle) end)
+AntiAFKToggle.MouseButton1Click:Connect(function() toggleAntiAFK(AntiAFKToggle) end)
+
+SaveConfigBtn.MouseButton1Click:Connect(function()
+    local s, message = saveConfig()
+    SaveConfigBtn.Text = s and "Saved!" or "Error!"
+    updateButtonStyle(SaveConfigBtn, s)
+    showNotification(message, s and Color3.fromRGB(0, 180, 0) or RedClose)
+    wait(1.5)
+    SaveConfigBtn.Text = "Save Config"
+    updateButtonStyle(SaveConfigBtn, false)
+end)
+
+LoadConfigBtn.MouseButton1Click:Connect(function()
+    local s, message = loadConfig()
+    LoadConfigBtn.Text = s and "Loaded!" or "Error!"
+    updateButtonStyle(LoadConfigBtn, s)
+    showNotification(message, s and Color3.fromRGB(0, 180, 0) or RedClose)
+    wait(1.5)
+    LoadConfigBtn.Text = "Load Config"
+    updateButtonStyle(LoadConfigBtn, false)
+end)
+
+ResetConfigBtn.MouseButton1Click:Connect(function()
+    local s, message = resetConfig()
+    ResetConfigBtn.Text = "Reset!"
+    updateButtonStyle(ResetConfigBtn, true)
+    showNotification(message, Color3.fromRGB(255, 150, 0))
+    wait(1.5)
+    ResetConfigBtn.Text = "Reset Config"
+    updateButtonStyle(ResetConfigBtn, false)
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if not gameProcessed then
+        if input.KeyCode == Enum.KeyCode.F12 or input.KeyCode == Enum.KeyCode.RightControl then
+            if MainFrame.Visible then 
+                animateMenu(false)
+                stopMenuRGB()
+            else 
+                animateMenu(true)
+                startMenuRGB()
+            end
+        end
+    end
+end)
+
+MainFrame:GetPropertyChangedSignal("Visible"):Connect(function()
+    if MainFrame.Visible then startMenuRGB()
+    else stopMenuRGB() end
+end)
+
+safeSpawn(function()
+    wait(3)
+    if player then repeat wait(0.5) until player.Character end
+    wait(1)
+    local s, message = loadConfig()
+    if s then print("[ZERO_DELTA] " .. message) end
+end)
+
+print("[ZERO_DELTA v4.0] Loaded - Rounded Design - Press F12 or RightCtrl")
